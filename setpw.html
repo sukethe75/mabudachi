@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>まぶだち｜パスワード設定</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;
+  background:#1f150d;color:#f5e6c8;font-family:"Noto Sans JP",sans-serif}
+.card{width:100%;max-width:360px;background:#2e1e12;border:1px solid #5a3f28;border-radius:14px;padding:22px}
+h1{font-size:16px;margin:0 0 4px;color:#c9a97a;font-weight:700}
+p{font-size:12px;color:#b89c7a;margin:0 0 16px;line-height:1.6}
+label{display:block;font-size:12px;margin:12px 0 6px;color:#c9a97a}
+input{width:100%;box-sizing:border-box;background:#241810;border:1px solid #5a3f28;border-radius:8px;color:#f5e6c8;padding:11px 12px;font-size:15px}
+button{width:100%;margin-top:18px;padding:13px;border:none;border-radius:10px;color:#fff;font-size:14px;letter-spacing:.3em;cursor:pointer;
+  background:linear-gradient(135deg,#8B1A1A 0%,#b04020 50%,#C4763A 100%)}
+button:disabled{opacity:.5}
+.msg{font-size:12px;min-height:16px;margin-top:10px}
+.err{color:#e07a6a}.ok{color:#9fd18f}
+a{color:#c9a97a}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>パスワードの設定</h1>
+  <p id="who">招待メールのリンクを確認しています…</p>
+  <div id="form" style="display:none">
+    <label>新しいパスワード（8文字以上）</label>
+    <input type="password" id="pw1" autocomplete="new-password">
+    <label>もう一度</label>
+    <input type="password" id="pw2" autocomplete="new-password" onkeydown="if(event.key==='Enter')setPassword()">
+    <button id="btn" onclick="setPassword()">設 定 す る</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+// 招待メール・パスワード再設定メールのリンクから開かれるページ。
+// リンクに付いてくる一時的なログイン状態で、本人がパスワードを決める。
+const sb = window.supabase.createClient(
+  'https://eomvxedfmdqpphhxomtv.supabase.co',
+  'sb_publishable_XqJ_LTIkUqbYZmg7dVJ1dw_mgXmRn3b'
+);
+const ADMIN_URL = './';
+
+function show(session){
+  document.getElementById('who').textContent = session.user.email + ' のパスワードを決めてください。';
+  document.getElementById('form').style.display = 'block';
+}
+sb.auth.onAuthStateChange((event, session) => { if(session) show(session); });
+setTimeout(async () => {
+  const { data } = await sb.auth.getSession();
+  if(data && data.session){ show(data.session); return; }
+  document.getElementById('who').textContent =
+    'リンクの有効期限が切れているか、すでに使われています。けすさんに招待を送り直してもらってください。';
+}, 1500);
+
+async function setPassword(){
+  const a = document.getElementById('pw1').value;
+  const b = document.getElementById('pw2').value;
+  const msg = document.getElementById('msg');
+  msg.className = 'msg err';
+  if(a.length < 8){ msg.textContent = '8文字以上にしてください'; return; }
+  if(a !== b){ msg.textContent = '2つの入力が一致しません'; return; }
+  const btn = document.getElementById('btn');
+  btn.disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  btn.disabled = false;
+  if(error){ msg.textContent = '設定できませんでした：' + error.message; return; }
+  document.getElementById('form').style.display = 'none';
+  msg.className = 'msg ok';
+  msg.innerHTML = '設定しました。<a href="' + ADMIN_URL + '">管理ページへ</a>';
+}
+</script>
+</body>
+</html>
