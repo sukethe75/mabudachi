@@ -149,6 +149,8 @@ input[type=date],
 input[type=number],
 input[type=text],
 input[type=time],
+input[type=email],
+input[type=password],
 select{
   width:100%;
   background:var(--field-bg);
@@ -515,6 +517,13 @@ select{
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--terracotta-dim)}
+/* ─── 管理者ログイン ─── */
+#loginGate{position:fixed;inset:0;z-index:100;background:var(--bg-deep);display:none;align-items:center;justify-content:center;padding:20px}
+#loginGate.active{display:flex}
+#loginGate .card{width:100%;max-width:360px}
+#loginGate .login-err{color:#e07a6a;font-size:12px;min-height:16px;margin-top:8px}
+.btn-logout{position:absolute;top:14px;right:14px;background:none;border:1px solid var(--border-light);color:var(--muted);font-size:11px;padding:4px 10px;border-radius:6px;cursor:pointer;display:none}
+header{position:relative}
 </style>
 </head>
 <body>
@@ -522,7 +531,25 @@ select{
 <header>
   <h1>スナックまぶだち</h1>
   <div class="sub">CAST INCENTIVE MANAGER</div>
+  <button class="btn-logout" id="btnLogout" onclick="logout()">ログアウト</button>
 </header>
+
+<!-- ───────── 管理者ログイン ───────── -->
+<div id="loginGate">
+  <div class="card">
+    <div class="card-title">管理者ログイン</div>
+    <div class="field">
+      <label>メールアドレス</label>
+      <input type="email" id="loginEmail" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="loginPassword" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <button class="btn-calc" id="btnLogin" onclick="login()">ロ グ イ ン</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
 
 <div class="tabs">
   <div class="tab active" onclick="switchTab('input')">入力</div>
@@ -864,7 +891,7 @@ async function loadRecords(){
 }
 
 // ─── 初期化 ───────────────────────────────────────
-(async function init(){
+async function init(){
   const today = new Date();
   const yyyy  = today.getFullYear();
   const mm    = String(today.getMonth()+1).padStart(2,'0');
@@ -882,6 +909,42 @@ async function loadRecords(){
   addChampRow();         // CHAMPAGNES がロード済みになってから初行を生成
   updatePayDisplay();
   renderHistory();
+}
+
+// ─── 管理者ログイン（書き込みはログインした人だけ。閲覧用 viewer.html はログイン不要のまま）───
+let appStarted = false;
+function showLogin(msg){
+  document.getElementById('loginGate').classList.add('active');
+  document.getElementById('btnLogout').style.display = 'none';
+  document.getElementById('loginErr').textContent = msg || '';
+}
+async function startApp(){
+  document.getElementById('loginGate').classList.remove('active');
+  document.getElementById('btnLogout').style.display = 'block';
+  if(appStarted) return;
+  appStarted = true;
+  await init();
+}
+async function login(){
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('btnLogin');
+  btn.disabled = true;
+  document.getElementById('loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  btn.disabled = false;
+  if(error){ showLogin('ログインできませんでした：' + error.message); return; }
+  document.getElementById('loginPassword').value = '';
+  await startApp();
+}
+async function logout(){
+  await sb.auth.signOut();
+  location.reload();
+}
+(async function gate(){
+  const { data } = await sb.auth.getSession();
+  if(data && data.session){ await startApp(); } else { showLogin(); }
+  sb.auth.onAuthStateChange((event) => { if(event === 'SIGNED_OUT') showLogin(); });
 })();
 
 // ─── 履歴 ─────────────────────────────────────────
