@@ -438,8 +438,10 @@ function renderRecords(){
     g.className = 'rec-group';
     g.innerHTML = `<div class="rec-date-head">${y}年${parseInt(m)}月${parseInt(d)}日</div>`;
     groups[date].forEach(r=>{
-      const isSales  = r.adoptedType==='sales';
-      const adoptTag = isSales ? '集客バック採用' : 'ドリンク＋シャンパン採用';
+      // 管理用と同じ：旧形式の記録だけ「〜採用」を出す。新形式（sum）はすべて合算なので出さない
+      const adoptTag = r.adoptedType==='sales'       ? '集客バック採用'
+                     : r.adoptedType==='drink_champ' ? 'ドリンク＋シャンパン採用'
+                     : null;
       const champSummary = (r.champRows||[]).length>0
         ? (r.champRows||[]).map(c=>`${c.brand}×${c.count}`).join('、')
         : null;
@@ -463,7 +465,7 @@ function renderRecords(){
         </div>
         <div class="rec-detail">
           ${tags}
-          <span class="tag adopted">${adoptTag}</span>
+          ${adoptTag ? `<span class="tag adopted">${adoptTag}</span>` : ''}
         </div>`;
       g.appendChild(card);
     });
@@ -514,11 +516,19 @@ function renderMonthlySummary(){
     if(!map[r.staff]) map[r.staff]={castAmt:0,shotAmt:0,champAmt:0,salesAmt:0,total:0};
     const d = map[r.staff];
     if(r.adoptedType==='sales'){
+      // 旧形式：集客バック採用
       d.salesAmt += r.salesAmt||0;
-    } else {
+    } else if(r.adoptedType==='drink_champ'){
+      // 旧形式：ドリンク＋シャンパン採用
       d.castAmt  += r.castAmt||0;
       d.shotAmt  += r.shotAmt||0;
       d.champAmt += r.champAmt||0;
+    } else {
+      // 新形式：すべて合算（管理用と同じ）
+      d.castAmt  += r.castAmt||0;
+      d.shotAmt  += r.shotAmt||0;
+      d.champAmt += r.champAmt||0;
+      d.salesAmt += r.salesAmt||0;
     }
     d.total += r.total||0;
   });
